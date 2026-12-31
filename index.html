@@ -1017,7 +1017,7 @@ function drawHero_base(x, y, face, pose, anim, sc = 1, sy = 1){
   R('#1b1b1b', 7, 4, 1, 2);
   g.restore();
 }
-function dotc(x, y, r){ g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function dotc(x, y, r){ if (R3.cap) return r3Ball(x, y, r, r, g.fillStyle);  g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
 function tri(x1, y1, x2, y2, x3, y3){ g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.closePath(); g.fill(); }
 /* ---- cache des tuiles : 1 drawImage par tronçon au lieu de ~500 par image ---- */
 const CHW = 1024;
@@ -1998,8 +1998,8 @@ function drawPlay_base(){
     g.fillStyle = P.state === 'goal' ? '#3ddc84' : '#ffd23f'; dotc(tg.x, tg.y - 2 + bob, 9);
     g.fillStyle = '#fff'; text('★', tg.x, tg.y - 1 + bob, 12, { lw: 2 });
   }
-  for (const c of S.coins){ const dx = c.x - cam; if (!c.got && dx > -10 && dx < W + 10) drawCoin(Math.round(c.x), c.y, S.t * .12 + c.x * .05); }
-  for (const s of S.stars){ if (!s.got && !s.secret) drawStarCoin(Math.round(s.x), s.y + Math.sin(S.t * .06 + s.x) * 2, 9, 'idle', S.t * .07); }
+  for (const c of S.coins){ const dx = c.x - cam; if (!on3d() && !c.got && dx > -10 && dx < W + 10) drawCoin(Math.round(c.x), c.y, S.t * .12 + c.x * .05); }
+  for (const s of S.stars){ if (!on3d() && !s.got && !s.secret) drawStarCoin(Math.round(s.x), s.y + Math.sin(S.t * .06 + s.x) * 2, 9, 'idle', S.t * .07); }
   for (const m of S.mps){ const dx = m.x - cam; if (dx > -60 && dx < W + 20) drawMP(m, 0, th); }
   for (const b of S.bouncers){ const dx = b.x - cam; if (dx > -30 && dx < W + 30) drawBouncer(b, 0); }
   for (const sp of S.spinners){ const dx = sp.cx - cam; if (dx > -40 && dx < W + 40) drawSpinner(sp, 0); }
@@ -2009,7 +2009,7 @@ function drawPlay_base(){
     g.fillStyle = '#7a4a20'; g.fillRect(ax + 6, ay + 2, 3, 14); g.fillStyle = '#d9dde6'; tri(ax, ay, ax + 12, ay + 4, ax + 2, ay + 10); g.fillStyle = '#ffe14a'; g.fillRect(ax + 5, ay + 14, 5, 2);
   }
   if (S.boss && (!S.boss.dead || S.boss.type === 'bowser' || S.boss.deadT < 40)) drawBoss(S.boss, 0);
-  for (const p of S.pop) drawCoin(Math.round(p.x), p.y, p.t * .5);
+  for (const p of on3d() ? [] : S.pop) drawCoin(Math.round(p.x), p.y, p.t * .5);
   // joueur
   if (!pipeState){
     let pose = 'idle';
@@ -2650,13 +2650,15 @@ function drawBG_arrierePlanOriginal(th, cam){
 
 /* ===== créatures originales en volumes ombrés ===== */
 function vol(x, y, rx, ry, col){
+  if (R3.cap) return r3Ball(x, y, rx, ry, col);
   g.fillStyle = '#231510'; g.beginPath(); g.ellipse(x, y, rx + .7, ry + .7, 0, 0, 7); g.fill();
   const gr = g.createRadialGradient(x - rx * .4, y - ry * .5, .2, x, y, Math.max(rx, ry) * 1.25);
   gr.addColorStop(0, shade(col, .5)); gr.addColorStop(.5, col); gr.addColorStop(1, shade(col, -.35));
   g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 7); g.fill();
 }
 function eye(x, y, r){ vol(x, y, r, r * 1.15, '#ffffff'); g.fillStyle = '#17100c'; dotc(x + r * .3, y + .2, r * .55); g.fillStyle = '#fff'; dotc(x + r * .1, y - r * .25, r * .2); }
-function spike(a, b, c, d, e, f, col){ g.fillStyle = col; g.strokeStyle = '#231510'; g.lineWidth = .8; g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.lineTo(e, f); g.closePath(); g.fill(); g.stroke(); }
+function spike(a, b, c, d, e, f, col){
+  if (R3.cap) return r3Cone(a, b, c, d, e, f, col); g.fillStyle = col; g.strokeStyle = '#231510'; g.lineWidth = .8; g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.lineTo(e, f); g.closePath(); g.fill(); g.stroke(); }
 function drawEnemy_creaturesOriginalesEn(e, camx){
   const ty = e.type, t = frame * .25 + e.ph, w = Math.sin(t);
   g.save(); g.translate(e.x - camx + 7, e.y + e.h);
@@ -2697,6 +2699,7 @@ function drawPlant_creaturesOriginalesEn(pl, cam){ /* cactus carnivore */
   vol(x, y + 4, 4.5, open ? 2.8 : .8, '#c42850');
 }
 function model3D(list, yaw){
+  if (R3.cap){ const cs = Math.cos(yaw), sn = Math.sin(yaw); for (const [x, y, z, rx, ry, c] of list) r3Ball(x * cs + z * sn, -y, rx, ry, c, z * cs - x * sn); return; }
   const cs = Math.cos(yaw), sn = Math.sin(yaw), p = list.map(([x, y, z, rx, ry, c]) => ({ x: x * cs + z * sn, y: -y, z: z * cs - x * sn, rx, ry, c })).sort((a, b) => a.z - b.z);
   g.fillStyle = '#231510'; for (const q of p){ g.beginPath(); g.ellipse(q.x, q.y, q.rx + .7, q.ry + .7, 0, 0, 7); g.fill(); }
   for (const q of p){ const gr = g.createRadialGradient(q.x - q.rx * .4, q.y - q.ry * .5, .2, q.x, q.y, Math.max(q.rx, q.ry) * 1.25); gr.addColorStop(0, shade(q.c, .5)); gr.addColorStop(.5, q.c); gr.addColorStop(1, shade(q.c, -.35)); g.fillStyle = gr; g.beginPath(); g.ellipse(q.x, q.y, q.rx, q.ry, 0, 0, 7); g.fill(); }
@@ -3529,12 +3532,12 @@ function finishLevel(...args){ return finishLevel_chargeAuSol(...args); }
 function drawHero(...args){ return drawHero_chargeAuSol(...args); }
 function drawCoin(...args){ return drawCoin_piece3dTranche(...args); }
 function drawBG(...args){ return drawBG_decorDeForet(...args); }
-function drawEnemy(...args){ return drawEnemy_desertDecorSables(...args); }
-function drawPlant(...args){ return drawPlant_creaturesOriginalesEn(...args); }
+function drawEnemy(...args){ if (!R3.cap && on3d() && args[0].r3) return; return drawEnemy_desertDecorSables(...args); }
+function drawPlant(...args){ if (!R3.cap && on3d() && args[0].r3) return; return drawPlant_creaturesOriginalesEn(...args); }
 function drawCheck(...args){ return drawCheck_checkpointDrapeauQui(...args); }
 function drawStarCoin(...args){ return drawStarCoin_grandesPiecesEtoile(...args); }
 function button(...args){ return button_menusBoutonsDores(...args); }
-function drawGolem(...args){ return drawGolem_menusBoutonsDores(...args); }
+function drawGolem(...args){ if (!R3.cap && on3d() && true) return; return drawGolem_menusBoutonsDores(...args); }
 function drawMap(...args){ return drawMap_carte3Mondes(...args); }
 function startLoading(...args){ return startLoading_carte3Mondes(...args); }
 function update(...args){ update_base(...args); update_carte3Mondes(...args); return update_miniJeuxMenu(...args); }
@@ -3547,7 +3550,7 @@ function drawModes(...args){ return drawModes_styleDesMenus(...args); }
 function drawOptions(...args){ drawOptions_base(...args); return drawOptions_commentJouerTelephone(...args); }
 function tapOptions(...args){ return tapOptions_commentJouerTelephone(...args); }
 function drawLogo(...args){ return drawLogo_policeLogoDu(...args); }
-function drawItem(...args){ return drawItem_pimentBoulesDe(...args); }
+function drawItem(...args){ if (!R3.cap && on3d() && args[0].r3) return; return drawItem_pimentBoulesDe(...args); }
 
 /* ===== rendu 3D (Three.js) : Monde 1. La physique reste en 2D sur le plan z = 0. ===== */
 const R3 = { ok: !!window.THREE, want: true, ren: null }, R3_BTN = { x: 282, y: 206, w: 72, h: 26 };
@@ -3574,11 +3577,11 @@ function r3Init(){
   const ren = new THREE.WebGLRenderer({ alpha: true, antialias: true });
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 16 / 9, 10, 4000), sun = new THREE.DirectionalLight(0xffffff, .55);
   sun.position.set(-.5, 1, .8); sc.add(sun, new THREE.AmbientLight(0xffffff, .72));
-  Object.assign(R3, { ren, sc, cam, theme: '', hero: r3Fox(), meshes: {} }); sc.add(R3.hero.group);
+  Object.assign(R3, { ren, sc, cam, theme: '', hero: r3Fox(), meshes: {} }); sc.add(R3.hero.group); r3Dynamic();
 }
 function r3Theme(){
   const th = THEMES[S.L.theme]; R3.theme = S.L.theme;
-  for (const m of Object.values(R3.meshes)) R3.sc.remove(m);
+  for (const m of Object.values(R3.meshes)) if (!m.fixed) R3.sc.remove(m);
   const lam = o => new THREE.MeshLambertMaterial(o), box = new THREE.BoxGeometry(16, 16, 16);
   const make = (key, geo, m) => { const i = new THREE.InstancedMesh(geo, m, 900); i.frustumCulled = false; R3.sc.add(i); R3.meshes[key] = i; };
   for (const id of [1, 2, 3, 4, 9, 10]){
@@ -3591,6 +3594,47 @@ function r3Theme(){
   make('rim', new THREE.CylinderGeometry(16.5, 16.5, 7, 24), lam({ color: '#43c95e' }));
   make('hole', new THREE.CircleGeometry(12, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x06140a }));
   make('bush', new THREE.SphereGeometry(7, 12, 10), lam({ color: '#3fae4a' }));
+}
+const on3d = () => R3.ok && R3.want && r3Active();
+/* ennemis, objets et boss : leurs volumes 2D (avec leur animation) deviennent des volumes 3D */
+function r3Point(x, y){ const m = R3.base.multiply(g.getTransform()); return { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f, sx: Math.hypot(m.a, m.b), sy: Math.hypot(m.c, m.d) }; }
+function r3Ball(x, y, rx, ry, col, z = 0){ const p = r3Point(x, y); R3.cap.push({ x: p.x, y: p.y, rx: rx * p.sx, ry: ry * p.sy, z, col }); }
+function r3Cone(a, b, c, d, e, f, col){ const u = r3Point((a + e) / 2, (b + f) / 2), t = r3Point(c, d), v = r3Point(a, b); R3.cap.push({ cone: true, x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, rx: Math.hypot(v.x - u.x, v.y - u.y), ry: Math.hypot(t.x - u.x, t.y - u.y), ang: Math.atan2(t.x - u.x, t.y - u.y), col }); }
+function r3Dynamic(){
+  const ball = new THREE.SphereGeometry(1, 14, 10), lam = c => new THREE.MeshLambertMaterial({ color: c });
+  const make = (k, geo, mat, max) => { const i = new THREE.InstancedMesh(geo, mat, max); i.frustumCulled = false; i.fixed = true; i.count = 0; R3.sc.add(i); R3.meshes[k] = i; };
+  make('ball', ball, lam('#ffffff'), 1200); make('ink', ball, new THREE.MeshBasicMaterial({ color: 0x231510, side: THREE.BackSide }), 1200);
+  make('cone', new THREE.ConeGeometry(1, 1, 10), lam('#ffffff'), 300);
+  const disc = (r, d) => new THREE.CylinderGeometry(r, r, d, 24).rotateX(Math.PI / 2), star = new THREE.Shape();
+  for (let i = 0; i < 10; i++){ const a = i * Math.PI / 5, r = i % 2 ? 3 : 6.6; star[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); }
+  make('coin', disc(6.4, 2.6), lam('#f0a800'), 300); make('coinIn', disc(4.2, 3.4), lam('#ffe36a'), 300);
+  make('sc', disc(9.5, 3), lam('#ffc21f'), 8); make('scStar', new THREE.ExtrudeGeometry(star, { depth: 4.6, bevelEnabled: false }).translate(0, 0, -2.3), lam('#fff6bd'), 8);
+}
+function r3Entities(put, c0, c1){
+  const M = R3.meshes, o = new THREE.Object3D(), col = new THREE.Color(), x0 = c0 * T, x1 = (c1 + 1) * T, near = x => x > x0 && x < x1;
+  R3.cap = []; R3.base = g.getTransform().inverse();
+  try {
+    const grab = (obj, draw) => { const k = R3.cap.length; draw(); obj.r3 = R3.cap.length > k; };
+    for (const e of S.enemies) if (!e.removed && near(e.x)) grab(e, () => drawEnemy(e, 0));
+    for (const pl of S.plants) if (near(pl.cx)) grab(pl, () => drawPlant(pl, 0));
+    for (const it of S.items) if (!it.removed && near(it.x)) grab(it, () => drawItem(it, 0));
+    const b = S.boss; if (b && near(b.x) && (!b.dead || b.deadT < 40 || b.type === 'bowser')){ g.save(); g.translate(b.x, b.y); drawGolem(b); g.restore(); }
+    let nb = 0, nc = 0;
+    R3.cap.forEach((q, i) => {
+      col.set(q.col); const z = -8 + q.z + (i % 40) * .08;
+      if (q.cone){ if (nc >= 300) return; o.position.set(q.x, -q.y, z); o.rotation.set(0, 0, q.ang === 0 ? Math.PI : Math.PI - q.ang); o.scale.set(q.rx, q.ry, q.rx); o.updateMatrix(); M.cone.setMatrixAt(nc, o.matrix); M.cone.setColorAt(nc++, col); return; }
+      if (nb >= 1200) return; const d = Math.min(q.rx, q.ry);
+      o.rotation.set(0, 0, 0); o.position.set(q.x, -q.y, z); o.scale.set(q.rx, q.ry, d); o.updateMatrix(); M.ball.setMatrixAt(nb, o.matrix); M.ball.setColorAt(nb, col);
+      o.scale.set(q.rx + .7, q.ry + .7, d + .7); o.updateMatrix(); M.ink.setMatrixAt(nb++, o.matrix);
+    });
+    M.ball.count = M.ink.count = nb; M.cone.count = nc; for (const m of [M.ball, M.ink, M.cone]){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  } finally { R3.cap = null; }
+  let coins = 0, stars = 0;
+  const spin = (x, y, a) => { o.position.set(x, -y, -6); o.rotation.set(0, a, 0); o.scale.set(1, 1, 1); o.updateMatrix(); };
+  for (const c of S.coins.concat(S.pop)) if (!c.got && near(c.x) && coins < 300){ spin(c.x, c.y, frame * .08 + c.x * .05); M.coin.setMatrixAt(coins, o.matrix); M.coinIn.setMatrixAt(coins++, o.matrix); }
+  for (const c of S.stars) if (!c.got && !c.secret && near(c.x) && stars < 8){ spin(c.x, c.y + Math.sin(S.t * .06 + c.x) * 2, S.t * .07); M.sc.setMatrixAt(stars, o.matrix); M.scStar.setMatrixAt(stars++, o.matrix); }
+  M.coin.count = M.coinIn.count = coins; M.sc.count = M.scStar.count = stars;
+  for (const k of ['coin', 'coinIn', 'sc', 'scStar']) M[k].instanceMatrix.needsUpdate = true;
 }
 function r3Frame(){
   try {
@@ -3606,9 +3650,9 @@ function r3Frame(){
       if (t >= 5 && t <= 8){ if (t === 5){ put('rim', x + 16, y + 3.5, -10); put('hole', x + 16, y - .1, -10); put('pipe', x + 16, y + 11, -10, .99); } else if (t === 7) put('pipe', x + 16, y + 8, -10); continue; }
       const up = ty > 0 ? S.tiles[(ty - 1) * L.cols + tx] : 1, top = t === 1 && (!up || (up >= 5 && up <= 8)), id = top ? 10 : meshes[t] ? t : 9;
       put(id, x + 8, y + 8, -8);
-      if (top){ put('lip', x + 8, y + 1.5, .3); if ((tx * 7) % 13 === 4){ put('bush', x + 8, y - 2, -24); put('bush', x + 17, y + 1, -22, .7); } }
+      if (top){ put('lip', x + 8, y + 1.5, .3); if ((tx * 7) % 13 === 4 && !THEMES[L.theme].cave){ put('bush', x + 8, y - 2, -24); put('bush', x + 17, y + 1, -22, .7); } }
     }
-    for (const k in meshes){ meshes[k].count = n[k] || 0; meshes[k].instanceMatrix.needsUpdate = true; }
+    for (const k in meshes){ if (meshes[k].fixed) continue; meshes[k].count = n[k] || 0; meshes[k].instanceMatrix.needsUpdate = true; }
     const F = R3.hero, duck = !!P.duck, s = (duck && P.big ? 20 / 14 : P.h / 14) * .9, run = P.ground && Math.abs(P.vx) > .2, air = !P.ground, w = run ? Math.sin(P.anim * Math.PI) : 0;
     F.group.visible = P.state === 'play' && !(P.inv > 0 && P.inv < 200 && (frame >> 2) & 1);
     F.group.scale.set(s * (duck ? 1.05 : 1), s * (duck ? .6 : 1), s);
@@ -3618,6 +3662,7 @@ function r3Frame(){
     [-1, 1].forEach((k, i) => { F.legs[i].position.set(k * 2.2, air ? 3 + i * 1.5 : 1.4 + Math.max(0, k * w) * 2, air ? k * 2.5 : k * w * 3.5 + .5); F.arms[i].position.set(k * 4.3, air ? 8 + i * 4 : 6.5, air ? 0 : -k * w * 3); });
     const flut = Math.sin(frame * .3) * (run || air ? 1.4 : .4); F.flap.position.y = 9 + flut * .5; F.tail[2].position.y = 8.5 + flut * .7;
     F.scarf.material.color.set(P.power === 'pepper' ? '#ff3b2a' : P.power === 'plume' ? '#ffd23f' : '#12a89d');
+    r3Entities(put, c0, c1);
     ren.render(sc, cam);
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ren.domElement, 0, 0); g.restore();
   } catch (e) { R3.ok = false; console.warn('3D indisponible', e); }
